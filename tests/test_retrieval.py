@@ -133,3 +133,19 @@ def test_json_evidence_store_excludes_conflicting_duplicate_ids(tmp_path):
     assert report.unresolved_fact_keys == ["skill.python"]
     assert report.errors_by_fact_key == {"skill.python": "retrieval_source_error"}
     assert report.evidence == []
+
+
+def test_json_evidence_store_does_not_trust_partial_sources(tmp_path):
+    import json
+
+    valid = tmp_path / "valid.json"
+    invalid = tmp_path / "invalid.json"
+    valid.write_text(json.dumps({"evidence": [
+        evidence("skill.python", True, "valid-1").model_dump(),
+    ]}), encoding="utf-8")
+    invalid.write_text('{"not_evidence": []}', encoding="utf-8")
+    store = JsonEvidenceStore([valid, invalid])
+    report = EvidenceRetriever(store.search, max_retries=1).retrieve([requirement()], [])
+    assert report.sufficient_fact_keys == []
+    assert report.unresolved_fact_keys == ["skill.python"]
+    assert report.errors_by_fact_key == {"skill.python": "retrieval_source_error"}
