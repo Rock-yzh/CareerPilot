@@ -71,7 +71,7 @@ Replay fixture shape:
 
 ## Verification status
 
-A GitHub Actions workflow at `.github/workflows/python-tests.yml` now runs the full suite on pushes and pull requests using Python 3.12. The tests have been added, but their result must be checked in the Actions tab after the workflow starts. They have not been executed locally in this environment.
+A GitHub Actions workflow at `.github/workflows/python-tests.yml` is configured to run the full suite on pushes and pull requests using Python 3.12. Focused Member 2 checks were exercised in an isolated harness using copied module code and lightweight shared-schema/matcher stubs; these checks are not a substitute for running the project in full. The complete repository pytest suite has not been executed, and no GitHub CI status is currently exposed for the latest branch commit. Run the commands below from the actual repository checkout before treating the branch as fully verified.
 
 ```bash
 python -m pytest -q tests/test_job_search.py tests/test_retrieval.py tests/test_discovery.py
