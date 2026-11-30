@@ -227,3 +227,16 @@ def test_non_https_application_urls_are_rejected(tmp_path):
     jobs, issues = search_greenhouse({"Acme": "acme"}, fixture_path=fixture)
     assert issues == []
     assert [job.job_id for job in jobs] == ["gh:acme:103"]
+
+
+def test_bundled_synthetic_greenhouse_fixture_demonstrates_jd_normalization():
+    from pathlib import Path
+
+    fixture = Path(__file__).resolve().parents[1] / "data" / "sample_jobs" / "greenhouse_replay.json"
+    jobs, issues = search_greenhouse(
+        {"Example Company": "sample-board"},
+        fixture_path=fixture,
+    )
+    assert issues == []
+    assert jobs[0].requirements_complete is True
+    assert {item.fact_key for item in jobs[0].requirements} == {"skill.python", "skill.sql"}
