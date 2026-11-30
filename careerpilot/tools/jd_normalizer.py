@@ -60,7 +60,7 @@ def _requirement_from_line(line: str) -> list[JobRequirement]:
     normalized = line.casefold()
 
     years = re.search(
-        r"\b(?:at least|minimum of|min\.?|more than|over)\s+(\d+(?:\.\d+)?)\s+"
+        r"\b(?:(?:at least|minimum(?: of)?|min\.?)\s+)?(\d+(?:\.\d+)?)\s*\+?\s+"
         r"(?:years?|yrs?)(?:\s+of\s+(?:professional\s+)?experience)?",
         normalized,
     )
