@@ -36,17 +36,27 @@ class _TextExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
+        self.skip_depth = 0
 
     def handle_starttag(self, tag: str, attrs) -> None:
-        if tag.lower() in self.BLOCK_TAGS:
+        tag = tag.lower()
+        if tag in {"script", "style", "noscript"}:
+            self.skip_depth += 1
+            return
+        if self.skip_depth == 0 and tag in self.BLOCK_TAGS:
             self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
-        if tag.lower() in self.BLOCK_TAGS:
+        tag = tag.lower()
+        if tag in {"script", "style", "noscript"} and self.skip_depth:
+            self.skip_depth -= 1
+            return
+        if self.skip_depth == 0 and tag in self.BLOCK_TAGS:
             self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
+        if self.skip_depth == 0:
+            self.parts.append(data)
 
 
 def html_to_text(value: str) -> str:
@@ -85,7 +95,7 @@ def _normalize_job(raw: object, *, board_token: str, company: str) -> JobRecord 
     url = raw.get("absolute_url")
     if raw_id is None or not isinstance(title, str) or not title.strip():
         return None
-    if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+    if not isinstance(url, str) or not url.startswith("https://"):
         return None
     if not isinstance(company, str) or not company.strip():
         return None
@@ -161,6 +171,9 @@ def search_greenhouse(
     issues: list[dict[str, str]] = []
 
     for company, board_token in boards.items():
+        if not isinstance(board_token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", board_token):
+            issues.append({"board": str(board_token)[:80], "error": "invalid_board_token"})
+            continue
         try:
             if mode == "replay":
                 payload = fixture_boards.get(board_token)
