@@ -1,0 +1,65 @@
+"""Member 2 · Discovery protocol integration tests."""
+
+import json
+
+from careerpilot.agents.discovery import Discovery
+from careerpilot.agents.retrieval import EvidenceRetriever
+from careerpilot.schemas import CandidateEvidence, JobRecord, JobRequirement, UserGoal
+from careerpilot.session import BudgetRuntime, SessionState
+
+
+def fact(key, value):
+    return CandidateEvidence(
+        evidence_id="ev-1", source_id="profile-1", text="Python experience",
+        provenance="Synthetic fixture", confirmed=True, sensitive=False,
+        fact_key=key, boolean_value=value if type(value) is bool else None,
+        fact_value=None if type(value) is bool else value,
+    )
+
+
+def job():
+    from datetime import datetime, timezone
+
+    return JobRecord(
+        job_id="gh:acme:1", title="Python Intern", company="Acme",
+        location="Singapore", source_url="https://example.org/jobs/1",
+        description="Python internship", fetched_at=datetime.now(timezone.utc),
+        status="open",
+        requirements=[JobRequirement(fact_key="skill.python", label="Python skill")],
+        requirements_complete=True,
+    )
+
+
+def runtime():
+    return BudgetRuntime(SessionState())
+
+
+def test_discovery_uses_replay_fixture_and_returns_normalized_jobs(tmp_path):
+    path = tmp_path / "jobs.json"
+    path.write_text(json.dumps({"boards": {"acme": {"jobs": [{
+        "id": 1, "title": "Python Intern",
+        "absolute_url": "https://boards.greenhouse.io/acme/jobs/1",
+        "location": {"name": "Singapore"}, "content": "<p>Python role</p>",
+    }]}}}), encoding="utf-8")
+    agent = Discovery({"Acme": "acme"}, fixture_path=path)
+    jobs = agent.discover(UserGoal(intent="search", target_roles=["Python intern"]), [], runtime=runtime())
+    assert [item.job_id for item in jobs] == ["gh:acme:1"]
+    assert agent.last_search_issues == []
+
+
+def test_match_uses_retrieved_evidence_and_existing_three_state_matcher():
+    def retrieve(key):
+        return [fact(key, True)]
+
+    agent = Discovery(retriever=EvidenceRetriever(retrieve, max_retries=1))
+    results = agent.match(UserGoal(intent="match"), [job()], [], runtime=runtime())
+    assert results[0].eligibility == "eligible"
+    assert results[0].evidence_ids == ["ev-1"]
+    assert agent.last_retrieval_report.sufficient_fact_keys == ["skill.python"]
+
+
+def test_match_keeps_missing_evidence_unknown_and_reports_gap():
+    agent = Discovery()
+    results = agent.match(UserGoal(intent="match"), [job()], [], runtime=runtime())
+    assert results[0].eligibility == "unknown"
+    assert agent.last_retrieval_report.unresolved_fact_keys == ["skill.python"]
