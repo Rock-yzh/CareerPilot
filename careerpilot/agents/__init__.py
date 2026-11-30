@@ -2,11 +2,12 @@
 
 from .discovery import Discovery
 from .preparation import LivePreparation, PreparationError
-from .retrieval import EvidenceRetriever, RetrievalReport
+from .retrieval import EvidenceRetriever, JsonEvidenceStore, RetrievalReport
 
 __all__ = [
     "Discovery",
     "EvidenceRetriever",
+    "JsonEvidenceStore",
     "LivePreparation",
     "PreparationError",
     "RetrievalReport",
