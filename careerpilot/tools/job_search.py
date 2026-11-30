@@ -1,8 +1,7 @@
-"""Member 2 · Read-only Greenhouse job discovery with offline fixture replay.
+"""Member 2 · Read-only Greenhouse search and conservative JD normalization.
 
-The search layer only normalizes public ATS listings. It deliberately does not
-infer mandatory qualifications from free-form descriptions; those remain
-unknown until a separate, evidence-backed normalization step structures them.
+Only explicitly mandatory, recognized requirements are structured. Ambiguous
+or unsupported conditions keep the listing incomplete for three-state matching.
 """
 
 from __future__ import annotations
