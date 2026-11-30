@@ -152,3 +152,23 @@ def test_invalid_mode_and_limits_are_rejected(tmp_path):
         search_greenhouse({}, mode="other", fixture_path=fixture)
     with pytest.raises(ValueError, match="limit"):
         search_greenhouse({}, fixture_path=fixture, limit=0)
+
+
+def test_http_error_and_unexpected_api_shape_are_reported_per_board():
+    import urllib.error
+
+    def fake_get(url, timeout):
+        if "/boards/closed/" in url:
+            raise urllib.error.HTTPError(url, 503, "Unavailable", {}, None)
+        return json.dumps({"unexpected": []}).encode("utf-8")
+
+    jobs, issues = search_greenhouse(
+        {"Closed Co": "closed", "Changed API": "changed"},
+        mode="live",
+        http_get=fake_get,
+    )
+    assert jobs == []
+    assert issues == [
+        {"board": "closed", "error": "http_status_503"},
+        {"board": "changed", "error": "invalid_api_shape"},
+    ]
