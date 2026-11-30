@@ -7,10 +7,12 @@
 | File | Responsibility |
 | --- | --- |
 | `careerpilot/tools/job_search.py` | Read-only Greenhouse public-board search, HTML cleanup, normalized `JobRecord` output, offline fixture replay, per-board error isolation |
-| `careerpilot/agents/retrieval.py` | Exact fact-key retrieval, evidence sufficiency checks, bounded retries through an injectable approved source, unresolved-gap reporting |
+| `careerpilot/tools/jd_normalizer.py` | Conservative extraction of recognized skills and experience thresholds from explicit qualification sections |
+| `careerpilot/agents/retrieval.py` | File-backed JSON evidence store, exact fact-key retrieval, evidence sufficiency checks, bounded retries and unresolved-gap reporting |
 | `careerpilot/agents/discovery.py` | Implements the shared `DiscoveryAgent` protocol by combining ATS discovery, the evidence retriever and the existing three-state matcher |
 | `careerpilot/prompts/discovery.md` | Prompt guidance for untrusted job descriptions, confirmed evidence, three-state eligibility and human clarification |
-| `tests/test_job_search.py` | Greenhouse normalization, replay, malformed rows, timeout, partial failure and deduplication |
+| `tests/test_job_search.py` | Greenhouse normalization, structured requirements, replay, malformed rows, timeout, partial failure and deduplication |
+| `tests/test_jd_normalizer.py` | Mandatory-section extraction, unknown requirements, optional skills and conservative completeness |
 | `tests/test_retrieval.py` | Sufficiency, retry limits, explicit negative facts and retrieval errors |
 | `tests/test_discovery.py` | Discovery and matching protocol integration |
 
@@ -24,7 +26,7 @@ discovery = Discovery(
     {"Example Company": "example-board-token"},
     mode="replay",
     fixture_path="data/fixtures/greenhouse.json",
-    retriever=EvidenceRetriever(search_fn=None, max_retries=1),
+    candidate_evidence_paths=["local-data/profile.json"],
 )
 ```
 
@@ -53,16 +55,20 @@ Replay fixture shape:
 ## Safety and integration notes
 
 - Company display names are supplied by the caller; they are never guessed from a board token.
-- A free-form JD is not a verified requirement list. New ATS records have empty requirements and `requirements_complete=False`, so a positive eligibility result is not claimed from an unstructured listing.
+- JD normalization recognizes a deliberately small set of canonical skills and minimum-experience statements. It extracts them only from clearly labeled qualification sections or explicit mandatory sentences.
+- `requirements_complete=True` is emitted only when a recognized qualification section is present and every non-optional line in that section maps to a supported fact. Unknown requirements keep the listing incomplete, so the matcher returns `unknown` rather than claiming a complete assessment.
+- This is a conservative deterministic first pass, not a general-purpose semantic JD parser. Add canonical fact mappings only when they match the candidate profile's fact-key vocabulary.
 - A missing or failed board is reported in `Discovery.last_search_issues`; successful results from other boards remain available.
 - Evidence retrieval joins by exact `fact_key`. Similar wording alone never establishes a qualification.
 - Retrieval retries are bounded (0–3). An unresolved fact remains `unknown` and is available in `Discovery.last_retrieval_report` for orchestrator clarification.
 - The existing deterministic matcher remains the sole owner of eligibility decisions, preserving its `eligible / ineligible / unknown` contract.
-- The injected evidence search function is the integration point for an approved vector or document RAG store. No private candidate source is accessed implicitly.
+- `JsonEvidenceStore` reads only the candidate JSON files explicitly passed through `candidate_evidence_paths`. Each file must contain an `evidence` array of validated `CandidateEvidence` records. It retrieves exact `fact_key` matches and preserves stable IDs, provenance, confirmation state and typed values.
+- `EvidenceRetriever` checks sufficiency, retries unresolved keys within its configured budget, and merges retrieved records into the session evidence list before matching. Conflicting duplicate evidence IDs are rejected.
+- The file-backed store is a real local retrieval source over normalized candidate evidence; it is not a vector database or an embedding-based search engine. An approved semantic/vector RAG backend can be injected through `EvidenceRetriever(search_fn=...)`. No private candidate source is accessed implicitly.
 
 ## Verification status
 
-The tests have been added but could not be executed in this environment because outbound GitHub access is unavailable. Run the focused tests and then the full suite from the repository root:
+A GitHub Actions workflow at `.github/workflows/python-tests.yml` now runs the full suite on pushes and pull requests using Python 3.12. The tests have been added, but their result must be checked in the Actions tab after the workflow starts. They have not been executed locally in this environment.
 
 ```bash
 python -m pytest -q tests/test_job_search.py tests/test_retrieval.py tests/test_discovery.py
