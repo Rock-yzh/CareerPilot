@@ -60,7 +60,7 @@ class Discovery:
     ) -> list[JobRecord]:
         del evidence, runtime
         if not self.boards:
-            self.last_search_issues = []
+            self.last_search_issues = [{"board": "configuration", "error": "no_boards_configured"}]
             return []
         jobs, self.last_search_issues = search_greenhouse(
             self.boards,
