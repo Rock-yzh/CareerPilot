@@ -1,8 +1,7 @@
-"""Member 2 · Evidence retrieval with explicit sufficiency and bounded retries.
+"""Member 2 · Candidate evidence retrieval with sufficiency checks and bounded retries.
 
-This module provides a deterministic keyed retriever for the current local
-evidence set and an injectable search function for future approved RAG stores.
-It never turns text similarity into a confirmed fact.
+The module supports local JSON evidence files and injected approved retrieval
+backends. It never turns text similarity into a confirmed fact.
 """
 
 from __future__ import annotations
