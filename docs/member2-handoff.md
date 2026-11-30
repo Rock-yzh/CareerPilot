@@ -65,7 +65,7 @@ Replay fixture shape:
 - Evidence retrieval joins by exact `fact_key`. Similar wording alone never establishes a qualification.
 - Retrieval retries are bounded (0–3). An unresolved fact remains `unknown` and is available in `Discovery.last_retrieval_report` for orchestrator clarification.
 - The existing deterministic matcher remains the sole owner of eligibility decisions, preserving its `eligible / ineligible / unknown` contract.
-- `JsonEvidenceStore` reads only the candidate JSON files explicitly passed through `candidate_evidence_paths`. Each file must contain an `evidence` array of validated `CandidateEvidence` records. It retrieves exact `fact_key` matches and preserves stable IDs, provenance, confirmation state and typed values.
+- `JsonEvidenceStore` reads only the candidate JSON files explicitly passed through `candidate_evidence_paths`. Each file must contain an `evidence` array of validated `CandidateEvidence` records. It retrieves exact `fact_key` matches and preserves stable IDs, provenance, confirmation state and typed values. If any configured source is invalid or conflicting, retrieval fails closed and the affected requirement stays unknown.
 - `EvidenceRetriever` checks sufficiency, retries unresolved keys within its configured budget, and merges retrieved records into the session evidence list before matching. Conflicting duplicate evidence IDs are rejected.
 - The file-backed store is a real local retrieval source over normalized candidate evidence; it is not a vector database or an embedding-based search engine. An approved semantic/vector RAG backend can be injected through `EvidenceRetriever(search_fn=...)`. No private candidate source is accessed implicitly.
 
