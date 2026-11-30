@@ -8,7 +8,8 @@ from typing import Mapping
 from ..matching import ReplayDiscovery
 from ..schemas import CandidateEvidence, JobRecord, MatchResult, Runtime, UserGoal
 from ..tools.job_search import search_greenhouse
-from .retrieval import EvidenceRetriever, JsonEvidenceStore, RetrievalReport
+from ..tools.retrieval import JsonEvidenceStore
+from .retrieval import EvidenceRetriever, RetrievalReport
 
 
 class Discovery:
