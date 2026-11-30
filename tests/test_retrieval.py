@@ -1,6 +1,7 @@
 """Member 2 · Evidence retrieval sufficiency and retry tests."""
 
-from careerpilot.agents.retrieval import EvidenceRetriever, JsonEvidenceStore
+from careerpilot.agents.retrieval import EvidenceRetriever
+from careerpilot.tools.retrieval import JsonEvidenceStore
 from careerpilot.schemas import CandidateEvidence, JobRequirement
 
 
