@@ -172,3 +172,30 @@ def test_http_error_and_unexpected_api_shape_are_reported_per_board():
         {"board": "closed", "error": "http_status_503"},
         {"board": "changed", "error": "invalid_api_shape"},
     ]
+
+
+
+def test_greenhouse_normalizes_explicit_required_section(tmp_path):
+    fixture = write_fixture(tmp_path, {"acme": {"jobs": [api_job(content=(
+        "<h2>Minimum Qualifications</h2>"
+        "<ul><li>Python programming</li><li>SQL</li>"
+        "<li>At least 2 years of experience</li></ul>"
+    ))]}})
+    jobs, issues = search_greenhouse({"Acme": "acme"}, fixture_path=fixture)
+    assert issues == []
+    assert len(jobs) == 1
+    assert jobs[0].requirements_complete is True
+    assert {item.fact_key for item in jobs[0].requirements} == {
+        "skill.python", "skill.sql", "experience.professional_years",
+    }
+
+
+def test_greenhouse_keeps_unrecognized_mandatory_items_incomplete(tmp_path):
+    fixture = write_fixture(tmp_path, {"acme": {"jobs": [api_job(content=(
+        "<h2>Required Qualifications</h2>"
+        "<ul><li>Python</li><li>Bachelor's degree in Computer Science</li></ul>"
+    ))]}})
+    jobs, issues = search_greenhouse({"Acme": "acme"}, fixture_path=fixture)
+    assert issues == []
+    assert jobs[0].requirements_complete is False
+    assert [item.fact_key for item in jobs[0].requirements] == ["skill.python"]
