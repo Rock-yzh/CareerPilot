@@ -139,6 +139,9 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
                 complete = False
             requirements.extend(extracted)
         elif explicit_mandatory:
+            # A mandatory condition outside the labeled section means the section
+            # alone cannot be treated as an exhaustive requirement inventory.
+            complete = False
             requirements.extend(_requirement_from_line(plain))
 
     if not complete_section_found or not section_lines:
