@@ -60,15 +60,15 @@ def _requirement_from_line(line: str) -> list[JobRequirement]:
     normalized = line.casefold()
 
     upper_years = re.search(
-        r"\\b(?:at most|no more than|up to|maximum(?: of)?)\\s+"
-        r"(\\d+(?:\\.\\d+)?)\\s+(?:years?|yrs?)"
-        r"(?:\\s+of\\s+(?:professional\\s+)?experience)?",
+        r"\b(?:at most|no more than|up to|maximum(?: of)?)\s+"
+        r"(\d+(?:\.\d+)?)\s+(?:years?|yrs?)"
+        r"(?:\s+of\s+(?:professional\s+)?experience)?",
         normalized,
     )
     lower_years = re.search(
-        r"\\b(?:(?:at least|minimum(?: of)?|min\\.?)\\s+)?"
-        r"(\\d+(?:\\.\\d+)?)\\s*\\+?\\s+(?:years?|yrs?)"
-        r"(?:\\s+of\\s+(?:professional\\s+)?experience)?",
+        r"\b(?:(?:at least|minimum(?: of)?|min\.?)\s+)?"
+        r"(\d+(?:\.\d+)?)\s*\+?\s+(?:years?|yrs?)"
+        r"(?:\s+of\s+(?:professional\s+)?experience)?",
         normalized,
     )
     if upper_years:
@@ -82,7 +82,7 @@ def _requirement_from_line(line: str) -> list[JobRequirement]:
             expected=value,
             category="experience_years",
         ))
-    elif lower_years and not re.search(r"\\b(?:more than|over)\\s+\\d", normalized):
+    elif lower_years and not re.search(r"\b(?:more than|over)\s+\d", normalized):
         value = float(lower_years.group(1))
         if value.is_integer():
             value = int(value)
@@ -175,7 +175,7 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
             continue
 
         explicit_mandatory = re.search(
-            r"\b(must have|required|mandatory|minimum requirement|minimum of|at least)\b",
+            r"\b(must have|required|mandatory|minimum requirement|minimum of|at least|at most|no more than|up to|maximum)\b",
             plain,
             re.I,
         )
