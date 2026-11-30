@@ -1,0 +1,56 @@
+"""Conservative job-description requirement extraction tests."""
+
+from careerpilot.tools.jd_normalizer import normalize_job_requirements
+
+
+def test_extracts_only_recognized_facts_from_explicit_required_section():
+    requirements, complete = normalize_job_requirements(
+        "Minimum Qualifications:\nPython programming\nSQL\nAt least 2 years of experience"
+    )
+    assert complete is True
+    assert {item.fact_key for item in requirements} == {
+        "skill.python", "skill.sql", "experience.professional_years",
+    }
+    years = next(item for item in requirements if item.category == "experience_years")
+    assert years.operator == "gte"
+    assert years.expected == 2
+
+
+def test_unknown_requirement_keeps_section_incomplete():
+    requirements, complete = normalize_job_requirements(
+        "Required Qualifications:\nPython\nBachelor's degree in Computer Science"
+    )
+    assert [item.fact_key for item in requirements] == ["skill.python"]
+    assert complete is False
+
+
+def test_optional_skills_are_not_promoted_to_mandatory_requirements():
+    requirements, complete = normalize_job_requirements(
+        "Requirements:\nPython\nPreferred: Kubernetes is a plus"
+    )
+    assert [item.fact_key for item in requirements] == ["skill.python"]
+    assert complete is True
+
+
+def test_mandatory_sentence_can_be_extracted_but_does_not_claim_full_coverage():
+    requirements, complete = normalize_job_requirements(
+        "Candidates must have Python and SQL experience. The role also involves teamwork."
+    )
+    assert {item.fact_key for item in requirements} == {"skill.python", "skill.sql"}
+    assert complete is False
+
+
+def test_unstructured_description_does_not_invent_hard_requirements():
+    requirements, complete = normalize_job_requirements(
+        "You will use Python to build tools. SQL knowledge is helpful."
+    )
+    assert requirements == []
+    assert complete is False
+
+
+def test_repeated_skill_mentions_are_deduplicated():
+    requirements, complete = normalize_job_requirements(
+        "Minimum Requirements:\nPython\nPython programming experience"
+    )
+    assert complete is True
+    assert [item.fact_key for item in requirements] == ["skill.python"]
