@@ -14,9 +14,9 @@ from .retrieval import EvidenceRetriever, RetrievalReport
 class Discovery:
     """Implement the shared DiscoveryAgent protocol for Greenhouse and local evidence.
 
-    The ATS source is read-only. In replay mode, a fixture path is required.
-    Matching remains the existing deterministic contract so eligibility decisions
-    are consistent between the notebook replay and the live discovery adapter.
+    The agent only returns normalized, read-only job snapshots. Retrieved candidate
+    evidence is merged into the caller's evidence list so the orchestrator can retain
+    its IDs in the session and pass the same verified records to later agents.
     """
 
     mode = "replay"
@@ -76,8 +76,17 @@ class Discovery:
     ) -> list[MatchResult]:
         requirements = [requirement for job in jobs for requirement in job.requirements]
         self.last_retrieval_report = self.retriever.retrieve(requirements, evidence)
+
+        # The orchestrator validates every MatchResult.evidence_id against the session.
+        # Merge newly retrieved records into that same list before returning matches.
+        known_ids = {item.evidence_id for item in evidence}
+        for item in self.last_retrieval_report.evidence:
+            if item.evidence_id not in known_ids:
+                evidence.append(item)
+                known_ids.add(item.evidence_id)
+
         return ReplayDiscovery([]).match(
-            goal, jobs, self.last_retrieval_report.evidence, runtime=runtime,
+            goal, jobs, evidence, runtime=runtime,
         )
 
 
