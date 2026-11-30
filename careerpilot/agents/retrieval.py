@@ -89,6 +89,9 @@ class EvidenceRetriever:
     def _unique(records: Iterable[CandidateEvidence]) -> list[CandidateEvidence]:
         found: dict[str, CandidateEvidence] = {}
         for record in records:
+            previous = found.get(record.evidence_id)
+            if previous is not None and previous != record:
+                raise ValueError("duplicate_evidence_id_conflict")
             found.setdefault(record.evidence_id, record)
         return list(found.values())
 
