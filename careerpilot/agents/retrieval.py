@@ -1,74 +1,13 @@
-"""Member 2 · Candidate evidence retrieval with sufficiency checks and bounded retries.
-
-The module supports local JSON evidence files and injected approved retrieval
-backends. It never turns text similarity into a confirmed fact.
-"""
+"""Member 2 · Agentic evidence sufficiency checks and bounded retrieval retries."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import json
-from pathlib import Path
-from typing import Callable, Iterable
-
-from pydantic import TypeAdapter
+from typing import Iterable
 
 from ..matching import evaluate_requirement
 from ..schemas import CandidateEvidence, JobRequirement
-
-
-EvidenceSearch = Callable[[str], Iterable[CandidateEvidence]]
-
-
-class JsonEvidenceStore:
-    """Small local retrieval index over explicitly approved candidate JSON files.
-
-    Each file must contain an 'evidence' array using the shared CandidateEvidence
-    schema. Retrieval is exact by normalized fact_key; it never assigns facts from
-    prose or silently confirms an unverified record. Unavailable sources are
-    reported at query time so the agent can preserve an unknown result gracefully.
-    """
-
-    def __init__(self, paths: Iterable[str | Path]) -> None:
-        self._records: list[CandidateEvidence] = []
-        self._errors: list[str] = []
-        seen: dict[str, CandidateEvidence] = {}
-        conflicts: set[str] = set()
-        for source_path in paths:
-            path = Path(source_path)
-            try:
-                payload = json.loads(path.read_text(encoding="utf-8"))
-                rows = payload.get("evidence") if isinstance(payload, dict) else None
-                if not isinstance(rows, list):
-                    raise ValueError("invalid_evidence_file")
-                records = TypeAdapter(list[CandidateEvidence]).validate_python(rows)
-            except Exception:
-                # Do not include file paths, contents or exception text in logs.
-                self._errors.append("candidate_evidence_source_invalid")
-                continue
-            for record in records:
-                previous = seen.get(record.evidence_id)
-                if previous is not None and previous != record:
-                    conflicts.add(record.evidence_id)
-                    self._errors.append("duplicate_evidence_id_conflict")
-                    continue
-                if previous is None:
-                    seen[record.evidence_id] = record
-                    self._records.append(record.model_copy(deep=True))
-        self._records = [
-            record for record in self._records if record.evidence_id not in conflicts
-        ]
-
-    def search(self, fact_key: str) -> list[CandidateEvidence]:
-        """Return exact fact-key matches or report unavailable source data."""
-        found = [
-            record.model_copy(deep=True)
-            for record in self._records
-            if record.fact_key == fact_key
-        ]
-        if not found and self._errors:
-            raise RuntimeError("candidate_evidence_source_unavailable")
-        return found
+from ..tools.retrieval import EvidenceSearch, JsonEvidenceStore
 
 
 @dataclass
@@ -83,7 +22,7 @@ class RetrievalReport:
 
 
 class EvidenceRetriever:
-    """Retrieve evidence by exact fact key, then optionally retry an approved RAG source."""
+    """Check existing evidence, query an approved source and retry bounded gaps."""
 
     def __init__(
         self,
@@ -135,10 +74,12 @@ class EvidenceRetriever:
             report.attempts_by_fact_key[fact_key] = attempts
             if outcome == "eligible":
                 report.sufficient_fact_keys.append(fact_key)
-            else:
+            elif outcome == "unknown":
                 # An explicit mismatch is not a retrieval gap; it is a match failure.
-                if outcome == "unknown":
-                    report.unresolved_fact_keys.append(fact_key)
+                report.unresolved_fact_keys.append(fact_key)
 
         report.evidence = evidence
         return report
+
+
+__all__ = ["EvidenceRetriever", "EvidenceSearch", "JsonEvidenceStore", "RetrievalReport"]
