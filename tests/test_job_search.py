@@ -63,7 +63,7 @@ def test_html_to_text_removes_tags_decodes_entities_and_keeps_readable_lines():
 def test_malformed_jobs_are_skipped(changes, tmp_path):
     fixture = write_fixture(tmp_path, {"acme": {"jobs": [api_job(**changes), api_job(102)]}})
     jobs, issues = search_greenhouse({"Acme": "acme"}, fixture_path=fixture)
-    assert [job.job_id for job in jobs] == ["gh:acme:102"]
+    assert [job.job_id for job in jobs] == ["gh:acme:103"]
     assert issues == []
 
 
@@ -221,7 +221,8 @@ def test_invalid_board_token_is_rejected_without_request():
 def test_non_https_application_urls_are_rejected(tmp_path):
     fixture = write_fixture(tmp_path, {"acme": {"jobs": [
         api_job(101, absolute_url="http://boards.greenhouse.io/acme/jobs/101"),
-        api_job(102),
+        api_job(102, absolute_url="https://attacker.example/jobs/102"),
+        api_job(103),
     ]}})
     jobs, issues = search_greenhouse({"Acme": "acme"}, fixture_path=fixture)
     assert issues == []
