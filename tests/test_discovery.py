@@ -65,3 +65,19 @@ def test_match_keeps_missing_evidence_unknown_and_reports_gap():
     results = agent.match(UserGoal(intent="match"), [job()], [], runtime=runtime())
     assert results[0].eligibility == "unknown"
     assert agent.last_retrieval_report.unresolved_fact_keys == ["skill.python"]
+
+
+
+def test_discovery_can_retrieve_from_an_explicit_local_candidate_file(tmp_path):
+    evidence_path = tmp_path / "candidate.json"
+    evidence_path.write_text(json.dumps({"evidence": [
+        fact("skill.python", True).model_dump(),
+    ]}), encoding="utf-8")
+    agent = Discovery(candidate_evidence_paths=[evidence_path])
+    session_evidence = []
+    results = agent.match(
+        UserGoal(intent="match"), [job()], session_evidence, runtime=runtime(),
+    )
+    assert results[0].eligibility == "eligible"
+    assert [item.evidence_id for item in session_evidence] == ["ev-1"]
+    assert agent.last_retrieval_report.attempts_by_fact_key == {"skill.python": 1}
