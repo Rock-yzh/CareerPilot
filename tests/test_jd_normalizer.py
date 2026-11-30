@@ -94,3 +94,11 @@ def test_supports_plus_years_but_does_not_round_more_than_down_to_gte():
     )
     assert requirements == []
     assert complete is False
+
+
+def test_mixed_supported_skill_and_unsupported_condition_is_incomplete():
+    requirements, complete = normalize_job_requirements(
+        "Minimum Qualifications:\nPython programming and excellent communication skills"
+    )
+    assert [item.fact_key for item in requirements] == ["skill.python"]
+    assert complete is False
