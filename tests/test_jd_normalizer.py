@@ -54,3 +54,11 @@ def test_repeated_skill_mentions_are_deduplicated():
     )
     assert complete is True
     assert [item.fact_key for item in requirements] == ["skill.python"]
+
+
+def test_not_required_or_optional_skills_are_not_extracted():
+    requirements, complete = normalize_job_requirements(
+        "Requirements:\nPython is not required\nSQL is optional"
+    )
+    assert requirements == []
+    assert complete is True
