@@ -102,3 +102,13 @@ def test_mixed_supported_skill_and_unsupported_condition_is_incomplete():
     )
     assert [item.fact_key for item in requirements] == ["skill.python"]
     assert complete is False
+
+
+
+def test_maximum_experience_is_normalized_as_upper_bound():
+    requirements, complete = normalize_job_requirements(
+        "Minimum Qualifications:\nNo more than 3 years of experience"
+    )
+    assert complete is True
+    assert requirements[0].operator == "lte"
+    assert requirements[0].expected == 3
