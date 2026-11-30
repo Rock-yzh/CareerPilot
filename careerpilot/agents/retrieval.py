@@ -26,12 +26,15 @@ class JsonEvidenceStore:
 
     Each file must contain an 'evidence' array using the shared CandidateEvidence
     schema. Retrieval is exact by normalized fact_key; it never assigns facts from
-    prose or silently confirms an unverified record.
+    prose or silently confirms an unverified record. Unavailable sources are
+    reported at query time so the agent can preserve an unknown result gracefully.
     """
 
     def __init__(self, paths: Iterable[str | Path]) -> None:
         self._records: list[CandidateEvidence] = []
+        self._errors: list[str] = []
         seen: dict[str, CandidateEvidence] = {}
+        conflicts: set[str] = set()
         for source_path in paths:
             path = Path(source_path)
             try:
@@ -40,24 +43,33 @@ class JsonEvidenceStore:
                 if not isinstance(rows, list):
                     raise ValueError("invalid_evidence_file")
                 records = TypeAdapter(list[CandidateEvidence]).validate_python(rows)
-            except Exception as exc:
-                # Do not include file contents or source exception text in logs.
-                raise ValueError("candidate_evidence_source_invalid") from exc
+            except Exception:
+                # Do not include file paths, contents or exception text in logs.
+                self._errors.append("candidate_evidence_source_invalid")
+                continue
             for record in records:
                 previous = seen.get(record.evidence_id)
                 if previous is not None and previous != record:
-                    raise ValueError("duplicate_evidence_id_conflict")
+                    conflicts.add(record.evidence_id)
+                    self._errors.append("duplicate_evidence_id_conflict")
+                    continue
                 if previous is None:
                     seen[record.evidence_id] = record
                     self._records.append(record.model_copy(deep=True))
+        self._records = [
+            record for record in self._records if record.evidence_id not in conflicts
+        ]
 
     def search(self, fact_key: str) -> list[CandidateEvidence]:
-        """Return source-backed records for one exact normalized fact key."""
-        return [
+        """Return exact fact-key matches or report unavailable source data."""
+        found = [
             record.model_copy(deep=True)
             for record in self._records
             if record.fact_key == fact_key
         ]
+        if not found and self._errors:
+            raise RuntimeError("candidate_evidence_source_unavailable")
+        return found
 
 
 @dataclass
