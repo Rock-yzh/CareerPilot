@@ -62,6 +62,6 @@ class JsonEvidenceStore:
             for record in self._records
             if record.fact_key == fact_key
         ]
-        if not found and self._errors:
+        if self._errors:
             raise RuntimeError("candidate_evidence_source_unavailable")
         return found
