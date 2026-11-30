@@ -86,6 +86,38 @@ def _requirement_from_line(line: str) -> list[JobRequirement]:
     return found
 
 
+def _line_is_fully_mapped(line: str) -> bool:
+    """Reject a line that mixes recognized facts with unsupported conditions."""
+    remaining = line.casefold()
+    for aliases in _SKILLS.values():
+        for alias in aliases:
+            remaining = re.sub(
+                r"(?<![\\w+#])" + re.escape(alias) + r"(?![\\w+#])",
+                " ",
+                remaining,
+                flags=re.I,
+            )
+    remaining = re.sub(
+        r"\\b(?:(?:at least|minimum(?: of)?|min\\.?)\\s+)?"
+        r"\\d+(?:\\.\\d+)?\\s*\\+?\\s+(?:years?|yrs?)"
+        r"(?:\\s+of\\s+(?:professional\\s+)?experience)?\\b",
+        " ",
+        remaining,
+        flags=re.I,
+    )
+    allowed = {
+        "a", "an", "and", "or", "the", "of", "in", "with", "for", "to",
+        "must", "have", "has", "required", "mandatory", "minimum", "at",
+        "least", "proficiency", "proficient", "proficiently", "experience",
+        "experienced", "knowledge", "familiarity", "familiar", "skills",
+        "skill", "programming", "fundamentals", "basic", "strong", "good",
+        "working", "understanding", "ability", "using", "use", "plus",
+        "years", "year", "professional",
+    }
+    words = re.findall(r"[a-z]+", remaining)
+    return all(word in allowed for word in words)
+
+
 def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], bool]:
     """Return recognized mandatory conditions and whether extraction is complete.
 
@@ -138,7 +170,7 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
 
         if in_required_section:
             extracted = _requirement_from_line(plain)
-            if not extracted:
+            if not extracted or not _line_is_fully_mapped(plain):
                 section_complete = False
             requirements.extend(extracted)
         elif explicit_mandatory:
