@@ -55,17 +55,35 @@ def _has_term(text: str, term: str) -> bool:
 
 
 def _requirement_from_line(line: str) -> list[JobRequirement]:
-    """Map only explicitly named skills and minimum experience to known fact keys."""
+    """Map only explicitly named skills and experience thresholds to known fact keys."""
     found: list[JobRequirement] = []
     normalized = line.casefold()
 
-    years = re.search(
-        r"\b(?:(?:at least|minimum(?: of)?|min\.?)\s+)?(\d+(?:\.\d+)?)\s*\+?\s+"
-        r"(?:years?|yrs?)(?:\s+of\s+(?:professional\s+)?experience)?",
+    upper_years = re.search(
+        r"\\b(?:at most|no more than|up to|maximum(?: of)?)\\s+"
+        r"(\\d+(?:\\.\\d+)?)\\s+(?:years?|yrs?)"
+        r"(?:\\s+of\\s+(?:professional\\s+)?experience)?",
         normalized,
     )
-    if years:
-        value = float(years.group(1))
+    lower_years = re.search(
+        r"\\b(?:(?:at least|minimum(?: of)?|min\\.?)\\s+)?"
+        r"(\\d+(?:\\.\\d+)?)\\s*\\+?\\s+(?:years?|yrs?)"
+        r"(?:\\s+of\\s+(?:professional\\s+)?experience)?",
+        normalized,
+    )
+    if upper_years:
+        value = float(upper_years.group(1))
+        if value.is_integer():
+            value = int(value)
+        found.append(JobRequirement(
+            fact_key="experience.professional_years",
+            label=f"At most {value:g} years of experience",
+            operator="lte",
+            expected=value,
+            category="experience_years",
+        ))
+    elif lower_years and not re.search(r"\\b(?:more than|over)\\s+\\d", normalized):
+        value = float(lower_years.group(1))
         if value.is_integer():
             value = int(value)
         found.append(JobRequirement(
@@ -78,13 +96,12 @@ def _requirement_from_line(line: str) -> list[JobRequirement]:
 
     for fact_key, aliases in _SKILLS.items():
         if any(_has_term(normalized, alias) for alias in aliases):
-            label = aliases[0].replace("machine learning", "machine learning")
+            label = aliases[0]
             found.append(JobRequirement(
                 fact_key=fact_key,
                 label=f"{label.title()} skill",
             ))
     return found
-
 
 def _line_is_fully_mapped(line: str) -> bool:
     """Reject a line that mixes recognized facts with unsupported conditions."""
