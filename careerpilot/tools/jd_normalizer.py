@@ -177,7 +177,7 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
         clauses = [part.strip() for part in re.split(r"[;,]", plain) if part.strip()]
         if in_required_section:
             section_lines.append(plain)
-            if re.search(r"\\bor\\b", plain, re.I):
+            if re.search(r"\bor\b", plain, re.I):
                 section_complete = False
                 continue
             for clause in clauses:
@@ -188,7 +188,7 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
                     section_complete = False
                 requirements.extend(extracted)
         else:
-            if re.search(r"\\bor\\b", plain, re.I):
+            if re.search(r"\bor\b", plain, re.I):
                 complete = False
                 continue
             for clause in clauses:
