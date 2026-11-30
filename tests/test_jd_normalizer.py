@@ -62,3 +62,11 @@ def test_not_required_or_optional_skills_are_not_extracted():
     )
     assert requirements == []
     assert complete is True
+
+
+def test_additional_mandatory_sentence_outside_section_keeps_listing_incomplete():
+    requirements, complete = normalize_job_requirements(
+        "Requirements:\nPython\nCandidates must have a valid professional licence."
+    )
+    assert [item.fact_key for item in requirements] == ["skill.python"]
+    assert complete is False
