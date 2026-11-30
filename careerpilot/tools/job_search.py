@@ -94,7 +94,7 @@ def _normalize_job(raw: object, *, board_token: str, company: str) -> JobRecord 
     url = raw.get("absolute_url")
     if raw_id is None or not isinstance(title, str) or not title.strip():
         return None
-    if not isinstance(url, str) or not url.startswith("https://"):
+    if not isinstance(url, str) or not url.startswith("https://boards.greenhouse.io/"):
         return None
     if not isinstance(company, str) or not company.strip():
         return None
