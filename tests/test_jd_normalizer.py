@@ -70,3 +70,12 @@ def test_additional_mandatory_sentence_outside_section_keeps_listing_incomplete(
     )
     assert [item.fact_key for item in requirements] == ["skill.python"]
     assert complete is False
+
+
+def test_incomplete_earlier_section_is_not_overwritten_by_later_section():
+    requirements, complete = normalize_job_requirements(
+        "Minimum Qualifications:\nPython\nBachelor's degree required\n"
+        "Required Skills:\nSQL"
+    )
+    assert {item.fact_key for item in requirements} == {"skill.python", "skill.sql"}
+    assert complete is False
