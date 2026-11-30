@@ -8,13 +8,56 @@ It never turns text similarity into a confirmed fact.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
+from pathlib import Path
 from typing import Callable, Iterable
+
+from pydantic import TypeAdapter
 
 from ..matching import evaluate_requirement
 from ..schemas import CandidateEvidence, JobRequirement
 
 
 EvidenceSearch = Callable[[str], Iterable[CandidateEvidence]]
+
+
+class JsonEvidenceStore:
+    """Small local retrieval index over explicitly approved candidate JSON files.
+
+    Each file must contain an 'evidence' array using the shared CandidateEvidence
+    schema. Retrieval is exact by normalized fact_key; it never assigns facts from
+    prose or silently confirms an unverified record.
+    """
+
+    def __init__(self, paths: Iterable[str | Path]) -> None:
+        self._records: list[CandidateEvidence] = []
+        seen: dict[str, CandidateEvidence] = {}
+        for source_path in paths:
+            path = Path(source_path)
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                rows = payload.get("evidence") if isinstance(payload, dict) else None
+                if not isinstance(rows, list):
+                    raise ValueError("invalid_evidence_file")
+                records = TypeAdapter(list[CandidateEvidence]).validate_python(rows)
+            except Exception as exc:
+                # Do not include file contents or source exception text in logs.
+                raise ValueError("candidate_evidence_source_invalid") from exc
+            for record in records:
+                previous = seen.get(record.evidence_id)
+                if previous is not None and previous != record:
+                    raise ValueError("duplicate_evidence_id_conflict")
+                if previous is None:
+                    seen[record.evidence_id] = record
+                    self._records.append(record.model_copy(deep=True))
+
+    def search(self, fact_key: str) -> list[CandidateEvidence]:
+        """Return source-backed records for one exact normalized fact key."""
+        return [
+            record.model_copy(deep=True)
+            for record in self._records
+            if record.fact_key == fact_key
+        ]
 
 
 @dataclass
