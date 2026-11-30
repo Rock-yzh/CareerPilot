@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable, Mapping
 
 from ..schemas import JobRecord
+from .jd_normalizer import normalize_job_requirements
 
 
 GREENHOUSE_URL = "https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true"
@@ -99,6 +100,8 @@ def _normalize_job(raw: object, *, board_token: str, company: str) -> JobRecord 
     if not job_id:
         return None
 
+    requirements, requirements_complete = normalize_job_requirements(html_to_text(content))
+
     return JobRecord(
         job_id=job_id,
         title=html.unescape(title).strip(),
@@ -108,9 +111,8 @@ def _normalize_job(raw: object, *, board_token: str, company: str) -> JobRecord 
         description=html_to_text(content),
         fetched_at=datetime.now(timezone.utc),
         status="open",
-        requirements=[],
-        # A free-form JD is not a verified list of mandatory requirements.
-        requirements_complete=False,
+        requirements=requirements,
+        requirements_complete=requirements_complete,
         role_aliases=[],
     )
 
