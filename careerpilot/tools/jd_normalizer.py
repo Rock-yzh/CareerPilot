@@ -128,11 +128,12 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
             re.I,
         )
         optional = bool(_OPTIONAL.search(plain))
+        if in_required_section:
+            section_lines.append(plain)
         if optional:
             continue
 
         if in_required_section:
-            section_lines.append(plain)
             extracted = _requirement_from_line(plain)
             if not extracted:
                 complete = False
