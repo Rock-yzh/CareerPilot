@@ -106,19 +106,18 @@ def test_json_evidence_store_retrieves_only_exact_fact_keys(tmp_path):
     assert store.search("skill.missing") == []
 
 
-def test_json_evidence_store_rejects_malformed_source_without_leaking_contents(tmp_path):
-    import pytest
-
+def test_json_evidence_store_handles_malformed_source_as_a_retrieval_error(tmp_path):
     source = tmp_path / "candidate.json"
     source.write_text('{"private": "candidate secret"}', encoding="utf-8")
-    with pytest.raises(ValueError, match="candidate_evidence_source_invalid") as error:
-        JsonEvidenceStore([source])
-    assert "candidate secret" not in str(error.value)
+    store = JsonEvidenceStore([source])
+    report = EvidenceRetriever(store.search, max_retries=1).retrieve([requirement()], [])
+    assert report.unresolved_fact_keys == ["skill.python"]
+    assert report.errors_by_fact_key == {"skill.python": "retrieval_source_error"}
+    assert "candidate secret" not in str(report)
 
 
-def test_json_evidence_store_rejects_conflicting_duplicate_ids(tmp_path):
+def test_json_evidence_store_excludes_conflicting_duplicate_ids(tmp_path):
     import json
-    import pytest
 
     first = tmp_path / "first.json"
     second = tmp_path / "second.json"
@@ -128,5 +127,8 @@ def test_json_evidence_store_rejects_conflicting_duplicate_ids(tmp_path):
     second.write_text(json.dumps({"evidence": [
         evidence("skill.python", False, "same-id").model_dump(),
     ]}), encoding="utf-8")
-    with pytest.raises(ValueError, match="duplicate_evidence_id_conflict"):
-        JsonEvidenceStore([first, second])
+    store = JsonEvidenceStore([first, second])
+    report = EvidenceRetriever(store.search, max_retries=1).retrieve([requirement()], [])
+    assert report.unresolved_fact_keys == ["skill.python"]
+    assert report.errors_by_fact_key == {"skill.python": "retrieval_source_error"}
+    assert report.evidence == []
