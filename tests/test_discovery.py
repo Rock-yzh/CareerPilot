@@ -55,6 +55,7 @@ def test_match_uses_retrieved_evidence_and_existing_three_state_matcher():
     results = agent.match(UserGoal(intent="match"), [job()], [], runtime=runtime())
     assert results[0].eligibility == "eligible"
     assert results[0].evidence_ids == ["ev-1"]
+    assert [item.evidence_id for item in evidence] == ["ev-1"]
     assert agent.last_retrieval_report.sufficient_fact_keys == ["skill.python"]
 
 
