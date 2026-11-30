@@ -8,7 +8,7 @@ from typing import Mapping
 from ..matching import ReplayDiscovery
 from ..schemas import CandidateEvidence, JobRecord, MatchResult, Runtime, UserGoal
 from ..tools.job_search import search_greenhouse
-from .retrieval import EvidenceRetriever, RetrievalReport
+from .retrieval import EvidenceRetriever, JsonEvidenceStore, RetrievalReport
 
 
 class Discovery:
@@ -31,6 +31,7 @@ class Discovery:
         timeout: float = 15,
         http_get=None,
         retriever: EvidenceRetriever | None = None,
+        candidate_evidence_paths: list[str | Path] | None = None,
     ) -> None:
         if mode not in {"live", "replay"}:
             raise ValueError("mode must be 'live' or 'replay'")
@@ -40,7 +41,13 @@ class Discovery:
         self.limit_per_board = limit_per_board
         self.timeout = timeout
         self.http_get = http_get
-        self.retriever = retriever or EvidenceRetriever()
+        if retriever is not None and candidate_evidence_paths:
+            raise ValueError("Pass either retriever or candidate_evidence_paths, not both.")
+        self.evidence_store = (
+            JsonEvidenceStore(candidate_evidence_paths) if candidate_evidence_paths else None
+        )
+        search_fn = self.evidence_store.search if self.evidence_store is not None else None
+        self.retriever = retriever or EvidenceRetriever(search_fn=search_fn)
         self.last_search_issues: list[dict[str, str]] = []
         self.last_retrieval_report = RetrievalReport()
 
