@@ -7,8 +7,8 @@
 | File | Responsibility |
 | --- | --- |
 | `careerpilot/tools/job_search.py` | Read-only Greenhouse public-board search, HTML cleanup, normalized `JobRecord` output, offline fixture replay, per-board error isolation |
-| `careerpilot/tools/jd_normalizer.py` | Conservative extraction of recognized skills and experience thresholds from explicit qualification sections |
-| `careerpilot/agents/retrieval.py` | File-backed JSON evidence store, exact fact-key retrieval, evidence sufficiency checks, bounded retries and unresolved-gap reporting |
+| `careerpilot/tools/jd_normalizer.py` | Conservative extraction of recognized skills and experience thresholds from explicit qualification sections |\n| `careerpilot/tools/retrieval.py` | File-backed candidate evidence source using exact fact-key lookup and stable evidence IDs |
+| `careerpilot/agents/retrieval.py` | Evidence sufficiency assessment, bounded retries and unresolved-gap reporting |
 | `careerpilot/agents/discovery.py` | Implements the shared `DiscoveryAgent` protocol by combining ATS discovery, the evidence retriever and the existing three-state matcher |
 | `careerpilot/prompts/search.md` | Search source rules and conservative JD normalization policy |\n| `careerpilot/prompts/matching.md` | Evidence matching, three-state decisions and bounded retrieval policy |\n| `careerpilot/prompts/discovery.md` | Combined compatibility guidance for discovery and matching |
 | `tests/test_job_search.py` | Greenhouse normalization, structured requirements, replay, malformed rows, timeout, partial failure and deduplication |
