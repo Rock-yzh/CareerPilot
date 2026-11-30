@@ -1,6 +1,6 @@
 """Member 2 · Evidence retrieval sufficiency and retry tests."""
 
-from careerpilot.agents.retrieval import EvidenceRetriever
+from careerpilot.agents.retrieval import EvidenceRetriever, JsonEvidenceStore
 from careerpilot.schemas import CandidateEvidence, JobRequirement
 
 
@@ -90,3 +90,43 @@ def test_retry_count_is_bounded():
 
     with pytest.raises(ValueError, match="max_retries"):
         EvidenceRetriever(max_retries=4)
+
+
+
+def test_json_evidence_store_retrieves_only_exact_fact_keys(tmp_path):
+    import json
+
+    source = tmp_path / "candidate.json"
+    source.write_text(json.dumps({"evidence": [
+        evidence("skill.python", True, "python-1").model_dump(),
+        evidence("skill.sql", True, "sql-1").model_dump(),
+    ]}), encoding="utf-8")
+    store = JsonEvidenceStore([source])
+    assert [item.evidence_id for item in store.search("skill.python")] == ["python-1"]
+    assert store.search("skill.missing") == []
+
+
+def test_json_evidence_store_rejects_malformed_source_without_leaking_contents(tmp_path):
+    import pytest
+
+    source = tmp_path / "candidate.json"
+    source.write_text('{"private": "candidate secret"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="candidate_evidence_source_invalid") as error:
+        JsonEvidenceStore([source])
+    assert "candidate secret" not in str(error.value)
+
+
+def test_json_evidence_store_rejects_conflicting_duplicate_ids(tmp_path):
+    import json
+    import pytest
+
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    first.write_text(json.dumps({"evidence": [
+        evidence("skill.python", True, "same-id").model_dump(),
+    ]}), encoding="utf-8")
+    second.write_text(json.dumps({"evidence": [
+        evidence("skill.python", False, "same-id").model_dump(),
+    ]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate_evidence_id_conflict"):
+        JsonEvidenceStore([first, second])
