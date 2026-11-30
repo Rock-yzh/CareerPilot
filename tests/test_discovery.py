@@ -81,3 +81,14 @@ def test_discovery_can_retrieve_from_an_explicit_local_candidate_file(tmp_path):
     assert results[0].eligibility == "eligible"
     assert [item.evidence_id for item in session_evidence] == ["ev-1"]
     assert agent.last_retrieval_report.attempts_by_fact_key == {"skill.python": 1}
+
+
+def test_discovery_reports_missing_ats_configuration():
+    agent = Discovery()
+    jobs = agent.discover(
+        UserGoal(intent="search", target_roles=["Python intern"]), [], runtime=runtime(),
+    )
+    assert jobs == []
+    assert agent.last_search_issues == [
+        {"board": "configuration", "error": "no_boards_configured"}
+    ]
