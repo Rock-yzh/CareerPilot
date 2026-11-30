@@ -189,7 +189,7 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
                 if _OPTIONAL.search(clause):
                     continue
                 explicit_mandatory = re.search(
-                    r"\\b(must have|required|mandatory|minimum requirement|minimum of|minimum|min\\.?|at least|at most|no more than|up to|maximum)\\b",
+                    r"\b(must have|required|mandatory|minimum requirement|minimum of|minimum|min\.?|at least|at most|no more than|up to|maximum)\b",
                     clause,
                     re.I,
                 )
