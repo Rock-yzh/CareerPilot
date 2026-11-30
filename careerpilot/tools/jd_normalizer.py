@@ -92,15 +92,15 @@ def _line_is_fully_mapped(line: str) -> bool:
     for aliases in _SKILLS.values():
         for alias in aliases:
             remaining = re.sub(
-                r"(?<![\\w+#])" + re.escape(alias) + r"(?![\\w+#])",
+                r"(?<![\w+#])" + re.escape(alias) + r"(?![\w+#])",
                 " ",
                 remaining,
                 flags=re.I,
             )
     remaining = re.sub(
-        r"\\b(?:(?:at least|minimum(?: of)?|min\\.?)\\s+)?"
-        r"\\d+(?:\\.\\d+)?\\s*\\+?\\s+(?:years?|yrs?)"
-        r"(?:\\s+of\\s+(?:professional\\s+)?experience)?\\b",
+        r"\b(?:(?:at least|minimum(?: of)?|min\.?)\s+)?"
+        r"\d+(?:\.\d+)?\s*\+?\s+(?:years?|yrs?)"
+        r"(?:\s+of\s+(?:professional\s+)?experience)?\b",
         " ",
         remaining,
         flags=re.I,
