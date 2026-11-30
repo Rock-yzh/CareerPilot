@@ -66,7 +66,7 @@ def _requirement_from_line(line: str) -> list[JobRequirement]:
         normalized,
     )
     lower_years = re.search(
-        r"\b(?:(?:at least|minimum(?: of)?|min\.?)\s+)?"
+        r"\b(?:(?:at least|minimum(?: of)?|min\.?|at most|no more than|up to|maximum(?: of)?)\s+)?"
         r"(\d+(?:\.\d+)?)\s*\+?\s+(?:years?|yrs?)"
         r"(?:\s+of\s+(?:professional\s+)?experience)?",
         normalized,
