@@ -120,3 +120,11 @@ def test_mandatory_clause_survives_optional_clause_on_same_line():
     )
     assert [item.fact_key for item in requirements] == ["skill.python"]
     assert complete is True
+
+
+def test_alternative_requirements_are_not_treated_as_all_mandatory():
+    requirements, complete = normalize_job_requirements(
+        "Minimum Qualifications:\nPython or SQL"
+    )
+    assert requirements == []
+    assert complete is False
