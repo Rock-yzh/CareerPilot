@@ -112,3 +112,11 @@ def test_maximum_experience_is_normalized_as_upper_bound():
     assert complete is True
     assert requirements[0].operator == "lte"
     assert requirements[0].expected == 3
+
+
+def test_mandatory_clause_survives_optional_clause_on_same_line():
+    requirements, complete = normalize_job_requirements(
+        "Requirements:\nPython required; SQL preferred"
+    )
+    assert [item.fact_key for item in requirements] == ["skill.python"]
+    assert complete is True
