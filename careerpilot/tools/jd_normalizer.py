@@ -1,0 +1,149 @@
+"""Conservative extraction of explicit mandatory requirements from job descriptions.
+
+Only recognized facts inside clearly named qualification sections, or facts
+introduced by an explicit mandatory phrase, are normalized. Unknown bullets
+keep requirements_complete=False so the matcher returns unknown rather than
+claiming that an incomplete extraction is exhaustive.
+"""
+
+from __future__ import annotations
+
+import re
+
+from ..schemas import JobRequirement
+
+
+_SKILLS: dict[str, tuple[str, ...]] = {
+    "skill.python": ("python",),
+    "skill.sql": ("sql",),
+    "skill.ml": ("machine learning", "ml fundamentals", "ml"),
+    "skill.java": ("java",),
+    "skill.javascript": ("javascript", "js"),
+    "skill.typescript": ("typescript",),
+    "skill.cpp": ("c++", "cpp"),
+    "skill.c": ("c programming", "c language"),
+    "skill.aws": ("aws", "amazon web services"),
+    "skill.docker": ("docker",),
+    "skill.kubernetes": ("kubernetes", "k8s"),
+    "skill.git": ("git",),
+    "skill.pytorch": ("pytorch",),
+    "skill.tensorflow": ("tensorflow",),
+    "skill.linux": ("linux",),
+    "skill.react": ("react", "react.js"),
+    "skill.nodejs": ("node.js", "nodejs"),
+}
+
+_SECTION_HEADINGS = {
+    "requirements",
+    "minimum requirements",
+    "minimum qualifications",
+    "basic qualifications",
+    "required qualifications",
+    "required skills",
+    "what you will need",
+    "what you'll need",
+    "what we are looking for",
+    "what we're looking for",
+    "qualifications",
+}
+_OPTIONAL = re.compile(r"\b(preferred|nice to have|nice-to-have|bonus|ideally|a plus)\b", re.I)
+_BULLET = re.compile(r"^\s*(?:[-*•▪◦]|\d+[.)])\s*")
+
+
+def _has_term(text: str, term: str) -> bool:
+    return re.search(r"(?<![\w+#])" + re.escape(term) + r"(?![\w+#])", text, re.I) is not None
+
+
+def _requirement_from_line(line: str) -> list[JobRequirement]:
+    """Map only explicitly named skills and minimum experience to known fact keys."""
+    found: list[JobRequirement] = []
+    normalized = line.casefold()
+
+    years = re.search(
+        r"\b(?:at least|minimum of|min\.?|more than|over)\s+(\d+(?:\.\d+)?)\s+"
+        r"(?:years?|yrs?)(?:\s+of\s+(?:professional\s+)?experience)?",
+        normalized,
+    )
+    if years:
+        value = float(years.group(1))
+        if value.is_integer():
+            value = int(value)
+        found.append(JobRequirement(
+            fact_key="experience.professional_years",
+            label=f"At least {value:g} years of experience",
+            operator="gte",
+            expected=value,
+            category="experience_years",
+        ))
+
+    for fact_key, aliases in _SKILLS.items():
+        if any(_has_term(normalized, alias) for alias in aliases):
+            label = aliases[0].replace("machine learning", "machine learning")
+            found.append(JobRequirement(
+                fact_key=fact_key,
+                label=f"{label.title()} skill",
+            ))
+    return found
+
+
+def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], bool]:
+    """Return recognized mandatory conditions and whether extraction is complete.
+
+    Completeness is true only when a clearly labeled qualification section exists
+    and every non-optional line in it can be safely mapped. An explicit
+    'must-have' sentence outside such a section can add a condition, but cannot
+    establish that the full JD has been covered.
+    """
+    lines = [line.strip() for line in (description or "").splitlines() if line.strip()]
+    requirements: list[JobRequirement] = []
+    complete_section_found = False
+    complete = False
+    in_required_section = False
+    section_lines: list[str] = []
+
+    for line in lines:
+        heading = re.sub(r"[:\s]+$", "", line).casefold()
+        plain = _BULLET.sub("", line).strip()
+        if heading in _SECTION_HEADINGS:
+            if in_required_section:
+                complete = complete and bool(section_lines)
+            in_required_section = True
+            complete_section_found = True
+            complete = True
+            section_lines = []
+            continue
+
+        # A short heading ends the previous qualification section.
+        if in_required_section and (
+            heading in {"responsibilities", "what you will do", "what you'll do",
+                        "about the role", "benefits", "preferred qualifications",
+                        "nice to have", "about us"}
+        ):
+            in_required_section = False
+            continue
+
+        explicit_mandatory = re.search(
+            r"\b(must have|required|mandatory|minimum requirement|minimum of|at least)\b",
+            plain,
+            re.I,
+        )
+        optional = bool(_OPTIONAL.search(plain))
+        if optional:
+            continue
+
+        if in_required_section:
+            section_lines.append(plain)
+            extracted = _requirement_from_line(plain)
+            if not extracted:
+                complete = False
+            requirements.extend(extracted)
+        elif explicit_mandatory:
+            requirements.extend(_requirement_from_line(plain))
+
+    if not complete_section_found or not section_lines:
+        complete = False
+
+    unique: dict[str, JobRequirement] = {}
+    for requirement in requirements:
+        unique.setdefault(requirement.fact_key, requirement)
+    return list(unique.values()), complete
