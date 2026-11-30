@@ -40,6 +40,10 @@ _SECTION_HEADINGS = {
     "basic qualifications",
     "required qualifications",
     "required skills",
+    "required experience",
+    "core qualifications",
+    "essential criteria",
+    "must have",
     "what you will need",
     "what you'll need",
     "what we are looking for",
@@ -195,7 +199,7 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
                 if _OPTIONAL.search(clause):
                     continue
                 explicit_mandatory = re.search(
-                    r"\b(must have|required|mandatory|minimum requirement|minimum of|minimum|min\.?|at least|at most|no more than|up to|maximum)\b",
+                    r"\b(must|need to|needs to|have to|required|mandatory|essential|minimum requirement|minimum of|minimum|min\.?|at least|at most|no more than|up to|maximum)\b",
                     clause,
                     re.I,
                 )
