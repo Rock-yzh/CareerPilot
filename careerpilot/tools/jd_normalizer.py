@@ -174,27 +174,30 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
             in_required_section = False
             continue
 
-        explicit_mandatory = re.search(
-            r"\b(must have|required|mandatory|minimum requirement|minimum of|minimum|min\.?|at least|at most|no more than|up to|maximum)\b",
-            plain,
-            re.I,
-        )
-        optional = bool(_OPTIONAL.search(plain))
+        clauses = [part.strip() for part in re.split(r"[;,]", plain) if part.strip()]
         if in_required_section:
             section_lines.append(plain)
-        if optional:
-            continue
-
-        if in_required_section:
-            extracted = _requirement_from_line(plain)
-            if not extracted or not _line_is_fully_mapped(plain):
-                section_complete = False
-            requirements.extend(extracted)
-        elif explicit_mandatory:
-            # A mandatory condition outside the labeled section means the section
-            # alone cannot be treated as an exhaustive requirement inventory.
-            complete = False
-            requirements.extend(_requirement_from_line(plain))
+            for clause in clauses:
+                if _OPTIONAL.search(clause):
+                    continue
+                extracted = _requirement_from_line(clause)
+                if not extracted or not _line_is_fully_mapped(clause):
+                    section_complete = False
+                requirements.extend(extracted)
+        else:
+            for clause in clauses:
+                if _OPTIONAL.search(clause):
+                    continue
+                explicit_mandatory = re.search(
+                    r"\\b(must have|required|mandatory|minimum requirement|minimum of|minimum|min\\.?|at least|at most|no more than|up to|maximum)\\b",
+                    clause,
+                    re.I,
+                )
+                if explicit_mandatory:
+                    # A mandatory condition outside the labeled section means the
+                    # section alone cannot be treated as an exhaustive inventory.
+                    complete = False
+                    requirements.extend(_requirement_from_line(clause))
 
     if in_required_section and (not section_lines or not section_complete):
         complete = False
