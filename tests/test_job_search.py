@@ -51,6 +51,7 @@ def test_html_to_text_removes_tags_decodes_entities_and_keeps_readable_lines():
     assert html_to_text("<h2>Role</h2><p>Python &amp; SQL</p><ul><li>Build tools</li></ul>") == (
         "Role\nPython & SQL\nBuild tools"
     )
+    assert html_to_text("<p>Visible</p><script>ignore this secret</script><style>hidden</style>") == "Visible"
 
 
 @pytest.mark.parametrize("changes", [
@@ -199,3 +200,29 @@ def test_greenhouse_keeps_unrecognized_mandatory_items_incomplete(tmp_path):
     assert issues == []
     assert jobs[0].requirements_complete is False
     assert [item.fact_key for item in jobs[0].requirements] == ["skill.python"]
+
+
+
+def test_invalid_board_token_is_rejected_without_request():
+    called = []
+
+    def fake_get(url, timeout):
+        called.append(url)
+        return b'{"jobs": []}'
+
+    jobs, issues = search_greenhouse(
+        {"Bad": "../attacker"}, mode="live", http_get=fake_get,
+    )
+    assert jobs == []
+    assert called == []
+    assert issues == [{"board": "../attacker", "error": "invalid_board_token"}]
+
+
+def test_non_https_application_urls_are_rejected(tmp_path):
+    fixture = write_fixture(tmp_path, {"acme": {"jobs": [
+        api_job(101, absolute_url="http://boards.greenhouse.io/acme/jobs/101"),
+        api_job(102),
+    ]}})
+    jobs, issues = search_greenhouse({"Acme": "acme"}, fixture_path=fixture)
+    assert issues == []
+    assert [job.job_id for job in jobs] == ["gh:acme:102"]
