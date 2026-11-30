@@ -92,3 +92,26 @@ def test_discovery_reports_missing_ats_configuration():
     assert agent.last_search_issues == [
         {"board": "configuration", "error": "no_boards_configured"}
     ]
+
+
+def test_orchestrator_accepts_retrieved_evidence_ids_from_discovery(tmp_path):
+    from careerpilot.orchestrator import Orchestrator
+
+    evidence_path = tmp_path / "candidate.json"
+    evidence_path.write_text(json.dumps({"evidence": [
+        fact("skill.python", True).model_dump(),
+    ]}), encoding="utf-8")
+    discovery = Discovery(candidate_evidence_paths=[evidence_path])
+
+    class MatchClassifier:
+        mode = "replay"
+
+        def classify(self, text, *, known_job=False):
+            return UserGoal(intent="match")
+
+    flow = Orchestrator(discovery, object(), object(), classifier=MatchClassifier())
+    state = flow.start("Assess this supplied job", [], [job()])
+
+    assert state.status == "completed"
+    assert state.matches[0].eligibility == "eligible"
+    assert [item.evidence_id for item in state.evidence] == ["ev-1"]
