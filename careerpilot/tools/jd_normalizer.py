@@ -89,28 +89,29 @@ def _requirement_from_line(line: str) -> list[JobRequirement]:
 def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], bool]:
     """Return recognized mandatory conditions and whether extraction is complete.
 
-    Completeness is true only when a clearly labeled qualification section exists
-    and every non-optional line in it can be safely mapped. An explicit
-    'must-have' sentence outside such a section can add a condition, but cannot
-    establish that the full JD has been covered.
+    Completeness is true only when at least one clearly labeled qualification
+    section exists and every non-optional line in every such section can be
+    safely mapped. Explicit mandatory conditions outside those sections make
+    the inventory incomplete.
     """
     lines = [line.strip() for line in (description or "").splitlines() if line.strip()]
     requirements: list[JobRequirement] = []
     complete_section_found = False
-    complete = False
+    complete = True
     in_required_section = False
     section_lines: list[str] = []
+    section_complete = True
 
     for line in lines:
         heading = re.sub(r"[:\s]+$", "", line).casefold()
         plain = _BULLET.sub("", line).strip()
         if heading in _SECTION_HEADINGS:
-            if in_required_section:
-                complete = complete and bool(section_lines)
+            if in_required_section and (not section_lines or not section_complete):
+                complete = False
             in_required_section = True
             complete_section_found = True
-            complete = True
             section_lines = []
+            section_complete = True
             continue
 
         # A short heading ends the previous qualification section.
@@ -119,6 +120,8 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
                         "about the role", "benefits", "preferred qualifications",
                         "nice to have", "about us"}
         ):
+            if not section_lines or not section_complete:
+                complete = False
             in_required_section = False
             continue
 
@@ -136,7 +139,7 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
         if in_required_section:
             extracted = _requirement_from_line(plain)
             if not extracted:
-                complete = False
+                section_complete = False
             requirements.extend(extracted)
         elif explicit_mandatory:
             # A mandatory condition outside the labeled section means the section
@@ -144,7 +147,9 @@ def normalize_job_requirements(description: str) -> tuple[list[JobRequirement], 
             complete = False
             requirements.extend(_requirement_from_line(plain))
 
-    if not complete_section_found or not section_lines:
+    if in_required_section and (not section_lines or not section_complete):
+        complete = False
+    if not complete_section_found:
         complete = False
 
     unique: dict[str, JobRequirement] = {}
