@@ -79,3 +79,18 @@ def test_incomplete_earlier_section_is_not_overwritten_by_later_section():
     )
     assert {item.fact_key for item in requirements} == {"skill.python", "skill.sql"}
     assert complete is False
+
+
+def test_supports_plus_years_but_does_not_round_more_than_down_to_gte():
+    requirements, complete = normalize_job_requirements(
+        "Minimum Qualifications:\n2+ years of professional experience"
+    )
+    assert complete is True
+    assert requirements[0].operator == "gte"
+    assert requirements[0].expected == 2
+
+    requirements, complete = normalize_job_requirements(
+        "Minimum Qualifications:\nMore than 2 years of professional experience"
+    )
+    assert requirements == []
+    assert complete is False
