@@ -46,7 +46,7 @@ _SECTION_HEADINGS = {
     "what we're looking for",
     "qualifications",
 }
-_OPTIONAL = re.compile(r"\b(preferred|nice to have|nice-to-have|bonus|ideally|a plus)\b", re.I)
+_OPTIONAL = re.compile(r"\b(preferred|nice to have|nice-to-have|bonus|ideally|a plus|optional|not required|not mandatory|not a requirement)\b", re.I)
 _BULLET = re.compile(r"^\s*(?:[-*•▪◦]|\d+[.)])\s*")
 
 
